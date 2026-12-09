@@ -76,7 +76,7 @@ A documentação OpenAPI é gerada a partir dos `schema` das rotas (tags, summar
 ## O que NÃO fazer
 
 - **Não instale dependências de terceiros sem antes perguntar** ao usuário.
-- **Não altere a estrutura do banco de dados sem criar a migration adequada**.
+- **NUNCA altere o schema do banco de dados fora do drizzle**: é proibido rodar `CREATE`/`ALTER`/`DROP` manualmente (SQL direto via psql, pgAdmin, script node-pg ou similar) para ajustar o schema — inclusive para "resolver" uma migration pendente. Toda mudança de schema **deve** passar por: (1) ajustar `src/db/schema.ts`; (2) `npx drizzle-kit generate` (gera a migration versionada em `drizzle/`); (3) `npx drizzle-kit migrate` (aplica e registra em `__drizzle_migrations`). Se o histórico do banco divergir do diretório `drizzle/` (ex.: migration pendente), rode o `drizzle-kit migrate` e trate o conflito com uma migration — nunca edite o banco à mão.
 - **Não desative, remova ou comente um teste antigo** para fazer uma nova feature passar — testes existentes são a especificação do comportamento esperado.
 - Não edite arquivos gerados (saída de build) nem arquivos de ambiente (`.env`).
 

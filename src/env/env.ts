@@ -2,6 +2,10 @@ import 'dotenv/config'
 
 import { z } from 'zod'
 
+// Variáveis de ambiente vazias ("") contam como ausentes, ativando os defaults
+const emptyToUndefined = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value
+
 const envSchema = z.object({
   DATABASE_URL: z
     .string()
@@ -17,6 +21,19 @@ const envSchema = z.object({
     .string()
     .url({ message: 'Invalid FRONTEND_URL' })
     .default('http://localhost:3000'),
+  OPENROUTER_API_KEY: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1, 'OPENROUTER_API_KEY is missing!'),
+  ),
+  OPENROUTER_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default('openai/gpt-4o-mini')),
+  OPENROUTER_API_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().url().default('https://openrouter.ai/api/v1'),
+  ),
+  OPENROUTER_TIMEOUT_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().default(60_000),
+  ),
 })
 
 const parsed = envSchema.safeParse(process.env)

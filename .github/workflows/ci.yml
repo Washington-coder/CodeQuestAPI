@@ -84,6 +84,8 @@ jobs:
       DATABASE_URL: postgresql://codequest:codequest_ci@localhost:5432/codequest_test
       JWT_SECRET: oECOtM3qyAliSHj3L0aVhq6XSqa+oXnmyAsZIHcxW8I=
       JWT_EXPIRES_IN: 15m
+      OPENROUTER_API_KEY: key-placeholder-ci
+      OPENROUTER_MODEL: test-model
 
     steps:
       - name: Checkout

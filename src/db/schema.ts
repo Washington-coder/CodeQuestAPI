@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, timestamp, integer } from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -20,7 +20,21 @@ export const userPreferences = pgTable('user_preferences', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 })
 
+export const questions = pgTable('questions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  contentHash: text('content_hash').notNull().unique(),
+  statement: text('statement').notNull(),
+  options: text('options').array().notNull(),
+  correctIndex: integer('correct_index').notNull(),
+  explanation: text('explanation').notNull(),
+  difficulty: text('difficulty').notNull(),
+  topic: text('topic').notNull(),
+  language: text('language').notNull(),
+})
+
 export type User = typeof users.$inferSelect // linha retornada num SELECT
 export type NewUser = typeof users.$inferInsert // objeto aceito num INSERT
 export type UserPreferences = typeof userPreferences.$inferSelect
 export type NewUserPreferences = typeof userPreferences.$inferInsert
+export type Question = typeof questions.$inferSelect
+export type NewQuestion = typeof questions.$inferInsert

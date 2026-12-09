@@ -10,4 +10,5 @@ export const ROUTES = {
     LOGIN: '/auth/login',
     GOOGLE_CALLBACK: '/auth/google/callback',
   },
+  QUESTIONS: { RANDOM: '/questions/random' },
 } as const
