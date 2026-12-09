@@ -71,6 +71,7 @@ A documentação OpenAPI é gerada a partir dos `schema` das rotas (tags, summar
 - **Logs**: use sempre `app.log` (pino), nunca `console.log` (lint emite warning).
 - **Async**: handlers e hooks assíncronos devem tratar as próprias promessas — `no-floating-promises` e `no-misused-promises` são erro no lint.
 - **Commits**: Conventional Commits — `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `perf:`, `style:`, `build:`, `ci:`. Mensagens curtas e no imperativo (ex.: `feat: adiciona rota de listagem de usuários`).
+- **Sugestão de commit ao finalizar**: sempre que concluir com sucesso uma modificação na codebase, sugira ao usuário uma mensagem de commit **em inglês** no padrão Conventional Commits (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `style`, `build`, `ci`), curta e no imperativo (ex.: `feat: add random question endpoint`). Sugira a mensagem — não faça o commit por conta própria, a menos que o usuário peça.
 - **Formatação**: sem ponto e vírgula, aspas simples, printWidth 100, EOL **LF** (forçado por `.gitattributes` e VS Code).
 
 ## O que NÃO fazer
