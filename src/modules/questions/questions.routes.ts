@@ -45,7 +45,12 @@ export function questionsRoutes(app: FastifyInstance) {
         .where(
           and(eq(userSeenQuestions.userId, userId), eq(userSeenQuestions.questionId, questions.id)),
         )
-      const conditions = [inArray(questions.language, languages), notExists(seenByUser)]
+      // A LLM nem sempre devolve a linguagem com as maiúsculas das preferências ("typescript")
+      const sameLanguage = inArray(
+        sql`lower(${questions.language})`,
+        languages.map((language) => language.toLowerCase()),
+      )
+      const conditions = [sameLanguage, notExists(seenByUser)]
       if (difficulty) {
         conditions.push(eq(questions.difficulty, difficulty))
       }

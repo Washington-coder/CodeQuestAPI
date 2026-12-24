@@ -6,13 +6,13 @@ Referência do backend (Fastify 5, Drizzle ORM, PostgreSQL 17, Zod 4). O fronten
 
 ## Visão geral
 
-| Integração      | Direção        | Onde                                         | Status                                                  |
-| --------------- | -------------- | -------------------------------------------- | ------------------------------------------------------- |
-| PostgreSQL      | API → banco    | `src/db/`                                    | Ativa                                                   |
-| Google OAuth    | API → Google   | `src/modules/auth/google-oauth.ts`           | Ativa                                                   |
-| OpenRouter      | API → LLM      | `src/modules/questions/openrouter.client.ts` | Ativa                                                   |
-| Frontend (REST) | frontend → API | `src/modules/*/*.routes.ts`                  | API pronta; o frontend só usa o fluxo do Google por ora |
-| Swagger UI      | dev → API      | `src/config/swagger.ts`, em `/docs`          | Ativa quando `NODE_ENV !== 'production'`                |
+| Integração      | Direção        | Onde                                         | Status                                           |
+| --------------- | -------------- | -------------------------------------------- | ------------------------------------------------ |
+| PostgreSQL      | API → banco    | `src/db/`                                    | Ativa                                            |
+| Google OAuth    | API → Google   | `src/modules/auth/google-oauth.ts`           | Ativa                                            |
+| OpenRouter      | API → LLM      | `src/modules/questions/openrouter.client.ts` | Ativa                                            |
+| Frontend (REST) | frontend → API | `src/modules/*/*.routes.ts`                  | Ativa em todas as rotas de usuário e de questões |
+| Swagger UI      | dev → API      | `src/config/swagger.ts`, em `/docs`          | Ativa quando `NODE_ENV !== 'production'`         |
 
 ## Endpoints
 
@@ -225,7 +225,7 @@ interface GoogleTokenResponse {
 Fluxo de `GET /questions/random`:
 
 1. Busca as preferências do usuário (404 se não houver).
-2. Sorteia uma questão do banco **que o usuário ainda não recebeu**, com `language` igual a uma das linguagens dele e, se informada, a `difficulty`.
+2. Sorteia uma questão do banco **que o usuário ainda não recebeu**, com `language` igual a uma das linguagens dele (sem diferenciar maiúsculas) e, se informada, a `difficulty`.
 3. Se não houver nenhuma, chama a LLM (pedindo para evitar os 20 últimos tópicos vistos), valida, normaliza e grava.
 4. Registra a entrega em `user_seen_questions`.
 
@@ -281,7 +281,7 @@ Validadas em `src/env/env.ts`. A API encerra na inicialização se alguma for in
 
 ### Comportamento
 
-3. **O cache ignora `interfaceLanguage`, `frameworks` e `focus`.** Um usuário `en-US` pode receber uma questão em português. A comparação de `language` também diferencia maiúsculas.
+3. **O cache ignora `interfaceLanguage`, `frameworks` e `focus`.** Um usuário `en-US` pode receber uma questão em português.
 4. **`Retry-After` é lido como milissegundos**, mas o header vem em segundos. `Retry-After: 2` espera 2 ms.
 5. **Conta existente que entra com Google não recebe `google_id`.** O vínculo é só pelo e-mail.
 

@@ -192,6 +192,26 @@ describe('GET /questions/random', () => {
     expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledTimes(1)
   })
 
+  it('acha no cache a linguagem gravada com outra combinação de maiúsculas', async () => {
+    const { token } = await authUser()
+    await savePreferences(token, ['TypeScript'])
+    await db.insert(questions).values({
+      contentHash: 'hash-1',
+      statement: 'O que é um union type?',
+      options: ['a', 'b', 'c', 'd'],
+      correctIndex: 0,
+      explanation: 'explicação',
+      difficulty: 'easy',
+      topic: 'Tipos',
+      language: 'typescript',
+    })
+
+    const question = await requestQuestion(token)
+
+    expect(question.statement).toBe('O que é um union type?')
+    expect(vi.mocked(globalThis.fetch)).not.toHaveBeenCalled()
+  })
+
   it('não repete questão para o mesmo usuário: gera outra quando já viu todas do cache', async () => {
     const fetchMock = stubDistinctQuestions()
     const { token } = await authUser()
