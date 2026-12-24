@@ -13,6 +13,7 @@ import { ROUTES } from './constants/routes'
 import { registerSwagger } from './config/swagger'
 import { errorResponseSchema, validationErrorSchema } from './docs/schemas'
 import { healthDocs } from './docs/health.docs'
+import { formatZodError } from './shared/format-zod-error'
 
 export async function buildApp() {
   const app = fastify({
@@ -32,7 +33,7 @@ export async function buildApp() {
 
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     if (error instanceof ZodError) {
-      return reply.status(400).send(error.issues)
+      return reply.status(400).send({ message: formatZodError(error) })
     }
 
     // Erros de validação do JSON Schema do Fastify (ex.: body inválido) já trazem statusCode 400

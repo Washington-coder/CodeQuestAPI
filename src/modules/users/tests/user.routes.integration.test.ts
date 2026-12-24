@@ -63,6 +63,21 @@ describe('POST /users', () => {
     expect(res.statusCode).toBe(400)
   })
 
+  it('explica no 400 todas as regras de senha que falharam', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: ROUTES.USERS.CREATE,
+      payload: { ...payload, password: 'senhasenha' }, // sem número e sem caractere especial
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(res.json()).toEqual({
+      message:
+        'password: Password must contain at least 1 number; ' +
+        'password: Password must contain at least 1 special character',
+    })
+  })
+
   it('devolve 400 para email inválido', async () => {
     const res = await app.inject({
       method: 'POST',

@@ -15,4 +15,5 @@ export const validationErrorSchema = {
   properties: {
     message: { type: 'string', example: 'body/email must match format "email"' },
   },
+  required: ['message'],
 } as const

@@ -171,8 +171,10 @@ type QuestionResponse = QuestionOutput & { id: string }
 
 ```ts
 type ErrorResponse = { message: string }
-type ValidationError = { message?: string }
+type ValidationError = { message: string }
 ```
+
+O 400 pode vir do JSON Schema (`body/email must match format "email"`) ou do Zod (`password: Password must contain at least 1 number`). Quando várias regras do Zod falham, `formatZodError` (`src/shared/format-zod-error.ts`) junta as mensagens com `; `.
 
 Erros não tratados usam o formato padrão do Fastify: `{ statusCode, error, message }`.
 
@@ -262,16 +264,15 @@ Validadas em `src/env/env.ts`. A API encerra na inicialização se alguma for in
 
 ### Afetam a integração com o frontend
 
-1. **Alguns erros 400 chegam como `{}`.** Quando só o Zod rejeita (ex.: senha sem número ou caractere especial), o handler envia um array de `issues`, mas o schema `ValidationError` espera um objeto e descarta o conteúdo.
-2. **O token vai na query string** no retorno do Google, podendo ficar em histórico e logs.
-3. **O fluxo do Google não usa `state`**, que protege contra CSRF no login.
+1. **O token vai na query string** no retorno do Google, podendo ficar em histórico e logs.
+2. **O fluxo do Google não usa `state`**, que protege contra CSRF no login.
 
 ### Comportamento
 
-4. **O cache impede questões novas.** Basta existir uma questão compatível para a LLM não ser mais chamada, e o usuário pode receber sempre a mesma.
-5. **O cache ignora `interfaceLanguage`, `frameworks` e `focus`.** Um usuário `en-US` pode receber uma questão em português. A comparação de `language` também diferencia maiúsculas.
-6. **`Retry-After` é lido como milissegundos**, mas o header vem em segundos. `Retry-After: 2` espera 2 ms.
-7. **Conta existente que entra com Google não recebe `google_id`.** O vínculo é só pelo e-mail.
+3. **O cache impede questões novas.** Basta existir uma questão compatível para a LLM não ser mais chamada, e o usuário pode receber sempre a mesma.
+4. **O cache ignora `interfaceLanguage`, `frameworks` e `focus`.** Um usuário `en-US` pode receber uma questão em português. A comparação de `language` também diferencia maiúsculas.
+5. **`Retry-After` é lido como milissegundos**, mas o header vem em segundos. `Retry-After: 2` espera 2 ms.
+6. **Conta existente que entra com Google não recebe `google_id`.** O vínculo é só pelo e-mail.
 
 ### Ainda não existe na API
 
