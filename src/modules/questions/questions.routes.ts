@@ -1,7 +1,7 @@
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, notExists, sql } from 'drizzle-orm'
 import { type FastifyInstance } from 'fastify'
 import { db } from '../../db'
-import { questions, userPreferences } from '../../db/schema'
+import { questions, userPreferences, userSeenQuestions } from '../../db/schema'
 import { ROUTES } from '../../constants/routes'
 import { randomQuestionDocs } from '../../docs/questions.docs'
 import { env } from '../../env/env'
@@ -18,6 +18,8 @@ import {
   InvalidModelOutputError,
   UserPreferencesNotFoundError,
 } from './questions.service'
+
+const RECENT_TOPICS_LIMIT = 20
 
 export function questionsRoutes(app: FastifyInstance) {
   const openRouter = createOpenRouterClient({
@@ -36,8 +38,14 @@ export function questionsRoutes(app: FastifyInstance) {
       return row ?? null
     },
 
-    findCachedQuestion: async ({ languages, difficulty }) => {
-      const conditions = [inArray(questions.language, languages)]
+    findUnseenQuestion: async ({ userId, languages, difficulty }) => {
+      const seenByUser = db
+        .select({ questionId: userSeenQuestions.questionId })
+        .from(userSeenQuestions)
+        .where(
+          and(eq(userSeenQuestions.userId, userId), eq(userSeenQuestions.questionId, questions.id)),
+        )
+      const conditions = [inArray(questions.language, languages), notExists(seenByUser)]
       if (difficulty) {
         conditions.push(eq(questions.difficulty, difficulty))
       }
@@ -48,6 +56,21 @@ export function questionsRoutes(app: FastifyInstance) {
         .orderBy(sql`random()`)
         .limit(1)
       return row ?? null
+    },
+
+    findRecentTopics: async (userId) => {
+      const rows = await db
+        .select({ topic: questions.topic })
+        .from(userSeenQuestions)
+        .innerJoin(questions, eq(questions.id, userSeenQuestions.questionId))
+        .where(eq(userSeenQuestions.userId, userId))
+        .orderBy(desc(userSeenQuestions.seenAt))
+        .limit(RECENT_TOPICS_LIMIT)
+      return [...new Set(rows.map((row) => row.topic))]
+    },
+
+    markQuestionSeen: async (userId, questionId) => {
+      await db.insert(userSeenQuestions).values({ userId, questionId }).onConflictDoNothing()
     },
 
     insertQuestion: async (data) => {

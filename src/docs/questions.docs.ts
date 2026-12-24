@@ -28,7 +28,7 @@ export const randomQuestionDocs = {
   tags: ['Questions'],
   summary: 'Gera uma questão de programação com base nas preferências do usuário',
   description:
-    'Busca uma questão já gerada para o stack do usuário (cache no banco) ou chama a OpenRouter ' +
+    'Busca uma questão já gerada para o stack que o usuário ainda não viu ou chama a OpenRouter ' +
     'para criar uma nova. Requer JWT e preferências de onboarding salvas.',
   security: [{ bearerAuth: [] }],
   querystring: {

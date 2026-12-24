@@ -84,9 +84,19 @@ Nunca altere o schema com SQL manual. Edite `schema.ts`, rode `npx drizzle-kit g
 | `topic`         | `topic`        | `text`    | Não  |                                        |
 | `language`      | `language`     | `text`    | Não  | linguagem de programação, não o idioma |
 
-`questions` é um cache global, sem relação com `users`. `content_hash` é o SHA-256 de `statement|options|correctIndex`.
+`questions` é um cache global, compartilhado entre os usuários. `content_hash` é o SHA-256 de `statement|options|correctIndex`.
 
 Os valores de `focus`, `interface_language` e `difficulty` são garantidos só na aplicação: no banco são `text`, sem enum nem CHECK.
+
+### `user_seen_questions` (N:N entre `users` e `questions`)
+
+| Coluna        | Propriedade TS | Tipo        | Nulo | Padrão / restrição                     |
+| ------------- | -------------- | ----------- | ---- | -------------------------------------- |
+| `user_id`     | `userId`       | `uuid`      | Não  | FK → `users.id`, ON DELETE CASCADE     |
+| `question_id` | `questionId`   | `uuid`      | Não  | FK → `questions.id`, ON DELETE CASCADE |
+| `seen_at`     | `seenAt`       | `timestamp` | Não  | `now()`                                |
+
+PK composta por `user_id` e `question_id`. Registra a questão **entregue**, não a resposta do usuário.
 
 ### Tipos inferidos
 
@@ -101,6 +111,7 @@ Os valores de `focus`, `interface_language` e `difficulty` são garantidos só n
 | `0002_regular_bloodstorm.sql`    | torna `password_hash` opcional e adiciona `google_id` |
 | `0003_wealthy_nitro.sql`         | cria `user_preferences`                               |
 | `0004_tearful_warpath.sql`       | cria `questions`                                      |
+| `0005_cuddly_nick_fury.sql`      | cria `user_seen_questions`                            |
 
 ## DTOs
 
@@ -214,8 +225,9 @@ interface GoogleTokenResponse {
 Fluxo de `GET /questions/random`:
 
 1. Busca as preferências do usuário (404 se não houver).
-2. Sorteia uma questão do banco com `language` igual a uma das linguagens do usuário e, se informada, a `difficulty`.
-3. Se não houver nenhuma, chama a LLM, valida, normaliza e grava.
+2. Sorteia uma questão do banco **que o usuário ainda não recebeu**, com `language` igual a uma das linguagens dele e, se informada, a `difficulty`.
+3. Se não houver nenhuma, chama a LLM (pedindo para evitar os 20 últimos tópicos vistos), valida, normaliza e grava.
+4. Registra a entrega em `user_seen_questions`.
 
 Requisições simultâneas do mesmo usuário e dificuldade compartilham uma única geração. O controle fica em memória e vale para uma só instância.
 
@@ -269,10 +281,9 @@ Validadas em `src/env/env.ts`. A API encerra na inicialização se alguma for in
 
 ### Comportamento
 
-3. **O cache impede questões novas.** Basta existir uma questão compatível para a LLM não ser mais chamada, e o usuário pode receber sempre a mesma.
-4. **O cache ignora `interfaceLanguage`, `frameworks` e `focus`.** Um usuário `en-US` pode receber uma questão em português. A comparação de `language` também diferencia maiúsculas.
-5. **`Retry-After` é lido como milissegundos**, mas o header vem em segundos. `Retry-After: 2` espera 2 ms.
-6. **Conta existente que entra com Google não recebe `google_id`.** O vínculo é só pelo e-mail.
+3. **O cache ignora `interfaceLanguage`, `frameworks` e `focus`.** Um usuário `en-US` pode receber uma questão em português. A comparação de `language` também diferencia maiúsculas.
+4. **`Retry-After` é lido como milissegundos**, mas o header vem em segundos. `Retry-After: 2` espera 2 ms.
+5. **Conta existente que entra com Google não recebe `google_id`.** O vínculo é só pelo e-mail.
 
 ### Ainda não existe na API
 

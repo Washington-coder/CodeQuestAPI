@@ -22,13 +22,41 @@ const completionBody = {
   choices: [{ message: { role: 'assistant', content: validContent }, finish_reason: 'stop' }],
 }
 
-function fakeResponse() {
+function fakeResponse(body: unknown = completionBody) {
   return {
     ok: true,
     status: 200,
     headers: { get: () => null },
-    json: () => Promise.resolve(completionBody),
+    json: () => Promise.resolve(body),
   } as unknown as Response
+}
+
+// Faz a OpenRouter devolver um enunciado diferente a cada chamada
+function stubDistinctQuestions() {
+  let count = 0
+  const fetchMock = vi.fn(() => {
+    count += 1
+    const output = JSON.parse(validContent) as Record<string, unknown>
+    const content = JSON.stringify({ ...output, statement: `Questão ${count}` })
+    return Promise.resolve(
+      fakeResponse({
+        id: 'chatcmpl-test',
+        choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }],
+      }),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+async function requestQuestion(token: string) {
+  const res = await app.inject({
+    method: 'GET',
+    url: ROUTES.QUESTIONS.RANDOM,
+    headers: { authorization: `Bearer ${token}` },
+  })
+  expect(res.statusCode).toBe(200)
+  return res.json<{ id: string; statement: string }>()
 }
 
 beforeAll(async () => {
@@ -54,10 +82,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function authUser() {
+async function authUser(name = 'ana') {
   const [user] = await db
     .insert(users)
-    .values({ name: 'Ana', email: 'ana@teste.com', googleId: 'google-1' })
+    .values({ name, email: `${name}@teste.com`, googleId: `google-${name}` })
     .returning()
   if (!user) throw new Error('Falha ao criar usuário de teste')
   const token = app.jwt.sign({ sub: user.id })
@@ -151,22 +179,46 @@ describe('GET /questions/random', () => {
     expect(body.id).toBe(row?.id)
   })
 
-  it('reusa a questão do cache sem chamar a OpenRouter de novo', async () => {
+  it('reusa a questão do cache para outro usuário sem chamar a OpenRouter de novo', async () => {
+    const ana = await authUser('ana')
+    const bia = await authUser('bia')
+    await savePreferences(ana.token)
+    await savePreferences(bia.token)
+
+    const first = await requestQuestion(ana.token)
+    const second = await requestQuestion(bia.token)
+
+    expect(second.id).toBe(first.id)
+    expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledTimes(1)
+  })
+
+  it('não repete questão para o mesmo usuário: gera outra quando já viu todas do cache', async () => {
+    const fetchMock = stubDistinctQuestions()
     const { token } = await authUser()
     await savePreferences(token)
 
-    await app.inject({
-      method: 'GET',
-      url: ROUTES.QUESTIONS.RANDOM,
-      headers: { authorization: `Bearer ${token}` },
-    })
-    await app.inject({
-      method: 'GET',
-      url: ROUTES.QUESTIONS.RANDOM,
-      headers: { authorization: `Bearer ${token}` },
-    })
+    const received = [
+      await requestQuestion(token),
+      await requestQuestion(token),
+      await requestQuestion(token),
+    ]
 
-    const fetchMock = vi.mocked(globalThis.fetch)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(new Set(received.map((q) => q.id)).size).toBe(3)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('entrega todas as questões não vistas do cache antes de gerar uma nova', async () => {
+    const fetchMock = stubDistinctQuestions()
+    const ana = await authUser('ana')
+    const bia = await authUser('bia')
+    await savePreferences(ana.token)
+    await savePreferences(bia.token)
+    const seenByAna = [await requestQuestion(ana.token), await requestQuestion(ana.token)]
+    fetchMock.mockClear()
+
+    const seenByBia = [await requestQuestion(bia.token), await requestQuestion(bia.token)]
+
+    expect(seenByBia.map((q) => q.id).sort()).toEqual(seenByAna.map((q) => q.id).sort())
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

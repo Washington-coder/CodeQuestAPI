@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, integer } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, timestamp, integer, primaryKey } from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -31,6 +31,21 @@ export const questions = pgTable('questions', {
   topic: text('topic').notNull(),
   language: text('language').notNull(),
 })
+
+// Questões já entregues a cada usuário: evita repetir as do cache
+export const userSeenQuestions = pgTable(
+  'user_seen_questions',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    questionId: uuid('question_id')
+      .notNull()
+      .references(() => questions.id, { onDelete: 'cascade' }),
+    seenAt: timestamp('seen_at').defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.questionId] })],
+)
 
 export type User = typeof users.$inferSelect // linha retornada num SELECT
 export type NewUser = typeof users.$inferInsert // objeto aceito num INSERT

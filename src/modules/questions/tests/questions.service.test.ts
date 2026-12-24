@@ -39,7 +39,9 @@ const questionRow: Question = {
 
 type DepsMocks = {
   findPreferences: Mock<QuestionsServiceDeps['findPreferences']>
-  findCachedQuestion: Mock<QuestionsServiceDeps['findCachedQuestion']>
+  findUnseenQuestion: Mock<QuestionsServiceDeps['findUnseenQuestion']>
+  findRecentTopics: Mock<QuestionsServiceDeps['findRecentTopics']>
+  markQuestionSeen: Mock<QuestionsServiceDeps['markQuestionSeen']>
   insertQuestion: Mock<QuestionsServiceDeps['insertQuestion']>
   generateQuestion: Mock<QuestionsServiceDeps['generateQuestion']>
 }
@@ -47,7 +49,9 @@ type DepsMocks = {
 function makeDeps(overrides: Partial<QuestionsServiceDeps> = {}) {
   const mocks: DepsMocks = {
     findPreferences: vi.fn().mockResolvedValue(preferences),
-    findCachedQuestion: vi.fn().mockResolvedValue(null),
+    findUnseenQuestion: vi.fn().mockResolvedValue(null),
+    findRecentTopics: vi.fn().mockResolvedValue([]),
+    markQuestionSeen: vi.fn().mockResolvedValue(undefined),
     insertQuestion: vi.fn().mockResolvedValue(questionRow),
     generateQuestion: vi.fn().mockResolvedValue({ ...validOutput }),
   }
@@ -66,7 +70,7 @@ describe('getRandomQuestion', () => {
 
   it('devolve a questão do cache sem chamar a LLM', async () => {
     const { mocks, getRandomQuestion } = makeDeps({
-      findCachedQuestion: vi.fn().mockResolvedValue(questionRow),
+      findUnseenQuestion: vi.fn().mockResolvedValue(questionRow),
     })
 
     const result = await getRandomQuestion('user-1')
@@ -81,7 +85,8 @@ describe('getRandomQuestion', () => {
 
     await getRandomQuestion('user-1', { difficulty: 'hard' })
 
-    expect(mocks.findCachedQuestion).toHaveBeenCalledWith({
+    expect(mocks.findUnseenQuestion).toHaveBeenCalledWith({
+      userId: 'user-1',
       languages: preferences.languages,
       difficulty: 'hard',
     })
@@ -110,6 +115,27 @@ describe('getRandomQuestion', () => {
 
     const messages = mocks.generateQuestion.mock.calls[0]?.[0] ?? []
     expect(messages.map((m) => m.content).join('\n')).toContain('hard')
+  })
+
+  it('marca como vista a questão entregue, seja do cache ou gerada', async () => {
+    const cached = makeDeps({ findUnseenQuestion: vi.fn().mockResolvedValue(questionRow) })
+    await cached.getRandomQuestion('user-1')
+    expect(cached.mocks.markQuestionSeen).toHaveBeenCalledExactlyOnceWith('user-1', 'q-1')
+
+    const generated = makeDeps()
+    await generated.getRandomQuestion('user-2')
+    expect(generated.mocks.markQuestionSeen).toHaveBeenCalledExactlyOnceWith('user-2', 'q-1')
+  })
+
+  it('pede à LLM para evitar os tópicos já vistos', async () => {
+    const { mocks, getRandomQuestion } = makeDeps({
+      findRecentTopics: vi.fn().mockResolvedValue(['closures', 'hoisting']),
+    })
+
+    await getRandomQuestion('user-1')
+
+    const messages = mocks.generateQuestion.mock.calls[0]?.[0] ?? []
+    expect(messages.map((m) => m.content).join('\n')).toContain('closures, hoisting')
   })
 
   it('lança InvalidModelOutputError quando a saída da LLM não passa no zod', async () => {

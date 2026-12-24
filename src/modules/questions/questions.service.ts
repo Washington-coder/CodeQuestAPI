@@ -19,21 +19,35 @@ export class InvalidModelOutputError extends Error {
 
 export type QuestionsServiceDeps = {
   findPreferences: (userId: string) => Promise<UserPreferences | null>
-  findCachedQuestion: (opts: {
+  /** Sorteia uma questão já gerada que o usuário ainda não recebeu. */
+  findUnseenQuestion: (opts: {
+    userId: string
     languages: string[]
     difficulty?: Difficulty
   }) => Promise<Question | null>
+  /** Tópicos das últimas questões entregues ao usuário, para a LLM variar o assunto. */
+  findRecentTopics: (userId: string) => Promise<string[]>
+  markQuestionSeen: (userId: string, questionId: string) => Promise<void>
   insertQuestion: (data: NewQuestion) => Promise<Question>
   generateQuestion: (messages: OpenRouterMessage[]) => Promise<unknown>
 }
 
-function buildPrompt(preferences: UserPreferences, difficulty?: Difficulty) {
+function buildPrompt(
+  preferences: UserPreferences,
+  recentTopics: string[],
+  difficulty?: Difficulty,
+) {
   const system =
     'Você é um examinador sênior de programação que cria questões de múltipla escolha de alta ' +
     'qualidade para uma plataforma de prática. Responda APENAS com JSON válido no schema fornecido, ' +
     'sem markdown e sem texto fora do JSON.'
 
   const difficultyLine = difficulty ? `\n- Dificuldade desejada: ${difficulty}` : ''
+
+  const recentTopicsLine =
+    recentTopics.length > 0
+      ? `- Tópicos já vistos pelo usuário (escolha outro): ${recentTopics.join(', ')}`
+      : ''
 
   const user = [
     'Crie uma questão de múltipla escolha sobre programação com base nas preferências a seguir.',
@@ -42,6 +56,7 @@ function buildPrompt(preferences: UserPreferences, difficulty?: Difficulty) {
     `- Foco: ${preferences.focus.join(', ')}`,
     `- Idioma do texto da questão: ${preferences.interfaceLanguage}`,
     difficultyLine,
+    recentTopicsLine,
     'Regras: escolha UMA das linguagens listadas; forneça exatamente 4 opções e apenas 1 correta; ' +
       'a explanation deve justificar a resposta com um exemplo curto quando ajudar; topic deve ser um ' +
       'tópico específico do dia a dia; language deve ser a linguagem de programação escolhida (não o ' +
@@ -74,19 +89,21 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
   // (Em escala multi-instância, trocar por lock distribuído.)
   const inFlight = new Map<string, Promise<Question>>()
 
-  async function generate(userId: string, difficulty?: Difficulty): Promise<Question> {
+  async function findOrGenerate(userId: string, difficulty?: Difficulty): Promise<Question> {
     const preferences = await deps.findPreferences(userId)
     if (!preferences) {
       throw new UserPreferencesNotFoundError()
     }
 
-    const cached = await deps.findCachedQuestion({
+    const unseen = await deps.findUnseenQuestion({
+      userId,
       languages: preferences.languages,
       difficulty,
     })
-    if (cached) return cached
+    if (unseen) return unseen
 
-    const { system, user } = buildPrompt(preferences, difficulty)
+    const recentTopics = await deps.findRecentTopics(userId)
+    const { system, user } = buildPrompt(preferences, recentTopics, difficulty)
     const raw = await deps.generateQuestion([
       { role: 'system', content: system },
       { role: 'user', content: user },
@@ -112,6 +129,12 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
     return question
   }
 
+  async function deliver(userId: string, difficulty?: Difficulty): Promise<Question> {
+    const question = await findOrGenerate(userId, difficulty)
+    await deps.markQuestionSeen(userId, question.id)
+    return question
+  }
+
   return {
     getRandomQuestion: (
       userId: string,
@@ -123,7 +146,7 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
       const running = inFlight.get(key)
       if (running) return running
 
-      const promise = generate(userId, difficulty).finally(() => inFlight.delete(key))
+      const promise = deliver(userId, difficulty).finally(() => inFlight.delete(key))
       inFlight.set(key, promise)
       return promise
     },
