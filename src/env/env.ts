@@ -13,7 +13,7 @@ const envSchema = z.object({
     .url('DATABASE_URL needs  to be valid!'),
   PORT: z.coerce.number().int().positive().default(3333),
   JWT_SECRET: z.string().min(32),
-  JWT_EXPIRES_IN: z.string().default('15m'),
+  JWT_EXPIRES_IN: z.string().default('7d'),
   GOOGLE_CLIENT_ID: z.string(),
   GOOGLE_CLIENT_SECRET: z.string(),
   GOOGLE_REDIRECT_URI: z.string().url({ message: 'Invalid GOOGLE_REDIRECT_URI' }),

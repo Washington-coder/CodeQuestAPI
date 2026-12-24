@@ -36,7 +36,7 @@ URLs definidas em `src/constants/routes.ts`. Base local: `http://localhost:3333`
 
 - Header: `Authorization: Bearer <token>`.
 - Payload do JWT: `{ sub: string }`, em que `sub` é o `users.id`. Tipado em `src/types/fastify-jwt.d.ts`.
-- Expiração: `JWT_EXPIRES_IN` (padrão `15m`). Não há refresh token nem logout.
+- Expiração: `JWT_EXPIRES_IN` (padrão `7d`). Não há refresh token nem logout.
 - Rotas protegidas usam `onRequest: [app.authenticate]`. O id do usuário vem de `request.user.sub`.
 - Falha: 401 `{ message: 'Token missing or invalid' }`.
 
@@ -298,7 +298,7 @@ Validadas em `src/env/env.ts`. A API encerra na inicialização se alguma for in
 | `DATABASE_URL`          | Sim         |                                |
 | `PORT`                  | Não         | `3333`                         |
 | `JWT_SECRET`            | Sim         | mín. 32 caracteres             |
-| `JWT_EXPIRES_IN`        | Não         | `15m`                          |
+| `JWT_EXPIRES_IN`        | Não         | `7d`                           |
 | `GOOGLE_CLIENT_ID`      | Sim         |                                |
 | `GOOGLE_CLIENT_SECRET`  | Sim         |                                |
 | `GOOGLE_REDIRECT_URI`   | Sim         |                                |
