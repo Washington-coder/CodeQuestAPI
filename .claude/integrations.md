@@ -40,7 +40,7 @@ URLs definidas em `src/constants/routes.ts`. Base local: `http://localhost:3333`
 
 ### CORS
 
-Configurado em `src/app.ts` com `origin: env.FRONTEND_URL` (uma única origem) e sem `methods`. Veja a pendência 1.
+Configurado em `src/app.ts` com `origin: env.FRONTEND_URL` (uma única origem) e `methods: GET, HEAD, POST, PUT, PATCH, DELETE`. A lista é explícita porque o padrão do `@fastify/cors` 11 libera só `GET, HEAD, POST`, e o navegador bloqueia os demais no preflight. Ainda não há rotas `PATCH` nem `DELETE`. Coberto por `src/tests/cors.integration.test.ts`.
 
 ## Banco de dados
 
@@ -262,17 +262,16 @@ Validadas em `src/env/env.ts`. A API encerra na inicialização se alguma for in
 
 ### Afetam a integração com o frontend
 
-1. **CORS bloqueia o `PUT /users/me/preferences` no navegador.** O `@fastify/cors` 11 libera só `GET,HEAD,POST` por padrão. É preciso informar `methods` com `PUT` em `src/app.ts`. Os testes não pegam isso porque `app.inject` não faz preflight.
-2. **Alguns erros 400 chegam como `{}`.** Quando só o Zod rejeita (ex.: senha sem número ou caractere especial), o handler envia um array de `issues`, mas o schema `ValidationError` espera um objeto e descarta o conteúdo.
-3. **O token vai na query string** no retorno do Google, podendo ficar em histórico e logs.
-4. **O fluxo do Google não usa `state`**, que protege contra CSRF no login.
+1. **Alguns erros 400 chegam como `{}`.** Quando só o Zod rejeita (ex.: senha sem número ou caractere especial), o handler envia um array de `issues`, mas o schema `ValidationError` espera um objeto e descarta o conteúdo.
+2. **O token vai na query string** no retorno do Google, podendo ficar em histórico e logs.
+3. **O fluxo do Google não usa `state`**, que protege contra CSRF no login.
 
 ### Comportamento
 
-5. **O cache impede questões novas.** Basta existir uma questão compatível para a LLM não ser mais chamada, e o usuário pode receber sempre a mesma.
-6. **O cache ignora `interfaceLanguage`, `frameworks` e `focus`.** Um usuário `en-US` pode receber uma questão em português. A comparação de `language` também diferencia maiúsculas.
-7. **`Retry-After` é lido como milissegundos**, mas o header vem em segundos. `Retry-After: 2` espera 2 ms.
-8. **Conta existente que entra com Google não recebe `google_id`.** O vínculo é só pelo e-mail.
+4. **O cache impede questões novas.** Basta existir uma questão compatível para a LLM não ser mais chamada, e o usuário pode receber sempre a mesma.
+5. **O cache ignora `interfaceLanguage`, `frameworks` e `focus`.** Um usuário `en-US` pode receber uma questão em português. A comparação de `language` também diferencia maiúsculas.
+6. **`Retry-After` é lido como milissegundos**, mas o header vem em segundos. `Retry-After: 2` espera 2 ms.
+7. **Conta existente que entra com Google não recebe `google_id`.** O vínculo é só pelo e-mail.
 
 ### Ainda não existe na API
 

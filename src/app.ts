@@ -64,7 +64,11 @@ export async function buildApp() {
     }
   })
 
-  await app.register(fastifyCors, { origin: env.FRONTEND_URL })
+  // O padrão do @fastify/cors libera só GET, HEAD e POST, por isso os métodos são explícitos
+  await app.register(fastifyCors, {
+    origin: env.FRONTEND_URL,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+  })
 
   await app.register(fastifyJwt, { secret: env.JWT_SECRET })
 
