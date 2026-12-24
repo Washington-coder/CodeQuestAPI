@@ -49,6 +49,7 @@ export async function registerSwagger(app: FastifyInstance) {
         { name: 'Auth', description: 'Autenticação (email/senha e Google OAuth)' },
         { name: 'Preferences', description: 'Preferências de onboarding do usuário' },
         { name: 'Questions', description: 'Geração de questões de programação' },
+        { name: 'Answers', description: 'Respostas e histórico do usuário' },
       ],
       components: {
         securitySchemes: {

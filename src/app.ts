@@ -9,6 +9,7 @@ import { env } from './env/env'
 import { authRoutes } from './modules/auth/auth.routes'
 import { preferencesRoutes } from './modules/preferences/preferences.routes'
 import { questionsRoutes } from './modules/questions/questions.routes'
+import { answersRoutes } from './modules/answers/answers.routes'
 import { ROUTES } from './constants/routes'
 import { registerSwagger } from './config/swagger'
 import { errorResponseSchema, validationErrorSchema } from './docs/schemas'
@@ -84,6 +85,7 @@ export async function buildApp() {
   await app.register(userRoutes)
   await app.register(preferencesRoutes)
   await app.register(questionsRoutes)
+  await app.register(answersRoutes)
   await app.register(authRoutes)
 
   return app

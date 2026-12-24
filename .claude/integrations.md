@@ -18,15 +18,17 @@ Referência do backend (Fastify 5, Drizzle ORM, PostgreSQL 17, Zod 4). O fronten
 
 URLs definidas em `src/constants/routes.ts`. Base local: `http://localhost:3333`. A API não usa prefixo `/api`.
 
-| Método | Rota                    | Auth | Entrada               | Sucesso                   | Erros                             |
-| ------ | ----------------------- | ---- | --------------------- | ------------------------- | --------------------------------- |
-| GET    | `/`                     | Não  | nenhuma               | 200 `{ message }`         | nenhum específico                 |
-| GET    | `/health`               | Não  | nenhuma               | 200 `{ status, banco }`   | 500                               |
-| POST   | `/users`                | Não  | `CreateUserBody`      | 201 `UserResponse`        | 400, 409                          |
-| POST   | `/auth/login`           | Não  | `LoginSchemaBody`     | 200 `LoginResponse`       | 400, 401                          |
-| GET    | `/auth/google/callback` | Não  | query `code`          | 302 para o frontend       | 400, 401                          |
-| PUT    | `/users/me/preferences` | JWT  | `SavePreferencesBody` | 200 `SavePreferencesBody` | 400, 401                          |
-| GET    | `/questions/random`     | JWT  | query `difficulty?`   | 200 `QuestionResponse`    | 400, 401, 404, 429, 502, 503, 504 |
+| Método | Rota                     | Auth | Entrada               | Sucesso                                    | Erros                             |
+| ------ | ------------------------ | ---- | --------------------- | ------------------------------------------ | --------------------------------- |
+| GET    | `/`                      | Não  | nenhuma               | 200 `{ message }`                          | nenhum específico                 |
+| GET    | `/health`                | Não  | nenhuma               | 200 `{ status, banco }`                    | 500                               |
+| POST   | `/users`                 | Não  | `CreateUserBody`      | 201 `UserResponse`                         | 400, 409                          |
+| POST   | `/auth/login`            | Não  | `LoginSchemaBody`     | 200 `LoginResponse`                        | 400, 401                          |
+| GET    | `/auth/google/callback`  | Não  | query `code`          | 302 para o frontend                        | 400, 401                          |
+| PUT    | `/users/me/preferences`  | JWT  | `SavePreferencesBody` | 200 `SavePreferencesBody`                  | 400, 401                          |
+| GET    | `/questions/random`      | JWT  | query `difficulty?`   | 200 `QuestionResponse`                     | 400, 401, 404, 429, 502, 503, 504 |
+| POST   | `/questions/:id/answers` | JWT  | `CreateAnswerBody`    | 201 `AnswerResponse`; 200 se já respondida | 400, 401, 404                     |
+| GET    | `/users/me/answers`      | JWT  | nenhuma               | 200 `AnswerListItem[]`                     | 401                               |
 
 `ROUTES.USERS.ME` (`/users/me`) existe como constante, mas **nenhuma rota foi registrada** para ela.
 
@@ -98,9 +100,22 @@ Os valores de `focus`, `interface_language` e `difficulty` são garantidos só n
 
 PK composta por `user_id` e `question_id`. Registra a questão **entregue**, não a resposta do usuário.
 
+### `answers` (primeira resposta de cada usuário a cada questão)
+
+| Coluna           | Propriedade TS  | Tipo          | Nulo | Padrão / restrição                     |
+| ---------------- | --------------- | ------------- | ---- | -------------------------------------- |
+| `id`             | `id`            | `uuid`        | Não  | PK, `gen_random_uuid()`                |
+| `user_id`        | `userId`        | `uuid`        | Não  | FK → `users.id`, ON DELETE CASCADE     |
+| `question_id`    | `questionId`    | `uuid`        | Não  | FK → `questions.id`, ON DELETE CASCADE |
+| `selected_index` | `selectedIndex` | `integer`     | Não  | 0 a 3 (validado pelo Zod)              |
+| `is_correct`     | `isCorrect`     | `boolean`     | Não  | calculado pela API                     |
+| `answered_at`    | `answeredAt`    | `timestamptz` | Não  | `now()`                                |
+
+UNIQUE em `user_id` e `question_id`: novas tentativas não são gravadas.
+
 ### Tipos inferidos
 
-`User`, `NewUser`, `UserPreferences`, `NewUserPreferences`, `Question` e `NewQuestion`, exportados de `src/db/schema.ts`. Os sem prefixo são linhas de SELECT; os `New*` são entradas de INSERT.
+`User`, `NewUser`, `UserPreferences`, `NewUserPreferences`, `Question`, `NewQuestion`, `Answer` e `NewAnswer`, exportados de `src/db/schema.ts`. Os sem prefixo são linhas de SELECT; os `New*` são entradas de INSERT.
 
 ### Migrations (`drizzle/`)
 
@@ -112,6 +127,7 @@ PK composta por `user_id` e `question_id`. Registra a questão **entregue**, nã
 | `0003_wealthy_nitro.sql`         | cria `user_preferences`                               |
 | `0004_tearful_warpath.sql`       | cria `questions`                                      |
 | `0005_cuddly_nick_fury.sql`      | cria `user_seen_questions`                            |
+| `0006_lying_apocalypse.sql`      | cria `answers`                                        |
 
 ## DTOs
 
@@ -177,6 +193,26 @@ type QuestionResponse = QuestionOutput & { id: string }
 ```
 
 `contentHash` não é exposto. A resposta já inclui `correctIndex` e `explanation`, ou seja, o gabarito chega ao cliente antes de o usuário responder.
+
+### Respostas (`src/modules/answers/answers.schema.ts`)
+
+```ts
+type CreateAnswerBody = {
+  selectedIndex: number // inteiro de 0 a 3
+}
+
+type AnswerResponse = {
+  id: string
+  questionId: string
+  selectedIndex: number
+  isCorrect: boolean
+  answeredAt: string // ISO 8601
+}
+
+type AnswerListItem = Omit<AnswerResponse, 'questionId'> & { question: QuestionResponse }
+```
+
+Só a primeira resposta conta. Responder de novo devolve 200 com a resposta original. A listagem vem da mais recente para a mais antiga e **não tem paginação**.
 
 ### Erros (`src/docs/schemas.ts`)
 
@@ -288,7 +324,7 @@ Validadas em `src/env/env.ts`. A API encerra na inicialização se alguma for in
 ### Ainda não existe na API
 
 - `GET /users/me`, leitura de preferências e listagem de usuários.
-- Tabelas e rotas de respostas, histórico e quizzes (RF-14 a RF-24).
+- Tabelas e rotas de quizzes, e o relatório (RF-14 a RF-24, exceto as respostas do modo livre).
 - Questões dissertativas (RF-15).
 
 ### Divergências internas do repositório

@@ -1,4 +1,13 @@
-import { pgTable, uuid, text, timestamp, integer, primaryKey } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -47,9 +56,29 @@ export const userSeenQuestions = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.questionId] })],
 )
 
+// Primeira resposta do usuário a cada questão; novas tentativas não são gravadas
+export const answers = pgTable(
+  'answers',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    questionId: uuid('question_id')
+      .notNull()
+      .references(() => questions.id, { onDelete: 'cascade' }),
+    selectedIndex: integer('selected_index').notNull(),
+    isCorrect: boolean('is_correct').notNull(),
+    answeredAt: timestamp('answered_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [unique('answers_user_id_question_id_unique').on(table.userId, table.questionId)],
+)
+
 export type User = typeof users.$inferSelect // linha retornada num SELECT
 export type NewUser = typeof users.$inferInsert // objeto aceito num INSERT
 export type UserPreferences = typeof userPreferences.$inferSelect
 export type NewUserPreferences = typeof userPreferences.$inferInsert
 export type Question = typeof questions.$inferSelect
 export type NewQuestion = typeof questions.$inferInsert
+export type Answer = typeof answers.$inferSelect
+export type NewAnswer = typeof answers.$inferInsert

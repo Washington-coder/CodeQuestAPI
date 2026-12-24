@@ -1,4 +1,4 @@
-const questionProperties = {
+export const questionProperties = {
   id: { type: 'string', format: 'uuid', example: '6f1a2b3c-4d5e-4f6a-8b7c-9d0e1f2a3b4c' },
   statement: { type: 'string', example: 'O que é uma closure em JavaScript?' },
   options: {
@@ -24,6 +24,17 @@ const questionProperties = {
   language: { type: 'string', example: 'JavaScript' },
 } as const
 
+export const questionRequired = [
+  'id',
+  'statement',
+  'options',
+  'correctIndex',
+  'explanation',
+  'difficulty',
+  'topic',
+  'language',
+] as const
+
 export const randomQuestionDocs = {
   tags: ['Questions'],
   summary: 'Gera uma questão de programação com base nas preferências do usuário',
@@ -46,16 +57,7 @@ export const randomQuestionDocs = {
       description: 'Questão gerada (pode ter vindo do cache)',
       type: 'object',
       properties: questionProperties,
-      required: [
-        'id',
-        'statement',
-        'options',
-        'correctIndex',
-        'explanation',
-        'difficulty',
-        'topic',
-        'language',
-      ],
+      required: questionRequired,
     },
     400: { $ref: 'ValidationError#' },
     401: { $ref: 'ErrorResponse#' },
